@@ -1,0 +1,16 @@
+# وابستگی‌ها و خروجی ساخت
+node_modules/
+dist/
+
+# لاگ‌ها
+logs/
+*.log
+
+# تنظیمات محلی
+.env
+.env.*
+local.env
+
+# تنظیمات IntelliJ و سیستم
+.idea/
+.DS_Store
