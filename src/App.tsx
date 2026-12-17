@@ -1,8 +1,23 @@
+import { AppShell } from './components/AppShell';
+import { useAppData } from './hooks';
+import { HomePage } from './pages/HomePage';
+
 export function App() {
+  const {
+    corrupted,
+    saveError,
+    dismissCorruptedWarning,
+    dismissSaveError,
+  } = useAppData();
+
   return (
-    <main>
-      <h1>جعبه لایتنر</h1>
-      <p>اسکلت اولیه پروژه آماده است.</p>
-    </main>
+    <AppShell
+      corrupted={corrupted}
+      saveError={saveError}
+      onDismissCorrupted={dismissCorruptedWarning}
+      onDismissSaveError={dismissSaveError}
+    >
+      <HomePage />
+    </AppShell>
   );
 }
