@@ -1,47 +1,67 @@
 import type { ReactNode } from 'react';
+import { Link, NavLink } from 'react-router-dom';
 import { STORAGE_MESSAGES } from '../constants/messages';
+import { useSharedAppData } from '../hooks';
 
 interface AppShellProps {
   children: ReactNode;
-  corrupted?: boolean;
-  saveError?: boolean;
-  onDismissCorrupted?: () => void;
-  onDismissSaveError?: () => void;
 }
 
 /**
- * Top-level layout wrapper shared across application pages.
+ * Top-level responsive layout with navigation and storage alert banners.
  */
-export function AppShell({
-  children,
-  corrupted = false,
-  saveError = false,
-  onDismissCorrupted,
-  onDismissSaveError,
-}: AppShellProps) {
+export function AppShell({ children }: AppShellProps) {
+  const {
+    data,
+    corrupted,
+    saveError,
+    dismissCorruptedWarning,
+    dismissSaveError,
+  } = useSharedAppData();
+
   return (
-    <main>
-      {corrupted && (
-        <div role="alert">
-          <span>{STORAGE_MESSAGES.corruptedRecovered}</span>
-          {onDismissCorrupted && (
-            <button type="button" onClick={onDismissCorrupted}>
+    <div className="app-shell">
+      <header className="app-header">
+        <div className="app-header-inner">
+          <Link to="/" className="app-brand">
+            جعبه لایتنر
+          </Link>
+          <nav className="app-nav" aria-label="ناوبری اصلی">
+            <NavLink to="/" end className="app-nav-link">
+              مجموعه‌ها
+            </NavLink>
+            <NavLink to="/cards" className="app-nav-link">
+              همه کارت‌ها
+            </NavLink>
+            <NavLink to="/study" className="app-nav-link">
+              {data.activeSession ? 'ادامه مطالعه' : 'جلسه مطالعه'}
+            </NavLink>
+            <NavLink to="/settings" className="app-nav-link">
+              تنظیمات
+            </NavLink>
+          </nav>
+        </div>
+      </header>
+
+      <main className="app-main">
+        {corrupted && (
+          <div className="alert-banner" role="alert">
+            <span>{STORAGE_MESSAGES.corruptedRecovered}</span>
+            <button type="button" onClick={dismissCorruptedWarning}>
               بستن
             </button>
-          )}
-        </div>
-      )}
-      {saveError && (
-        <div role="alert">
-          <span>{STORAGE_MESSAGES.saveFailed}</span>
-          {onDismissSaveError && (
-            <button type="button" onClick={onDismissSaveError}>
+          </div>
+        )}
+        {saveError && (
+          <div className="alert-banner alert-banner--danger" role="alert">
+            <span>{STORAGE_MESSAGES.saveFailed}</span>
+            <button type="button" onClick={dismissSaveError}>
               بستن
             </button>
-          )}
-        </div>
-      )}
-      {children}
-    </main>
+          </div>
+        )}
+        {children}
+      </main>
+    </div>
   );
 }
