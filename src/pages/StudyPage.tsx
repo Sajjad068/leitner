@@ -11,8 +11,16 @@ export function StudyPage() {
   const { deckId } = useParams();
   const navigate = useNavigate();
   const { data } = useSharedAppData();
-  const { activeSession, startSessionForDeck, submitAnswer, finishEarly } =
-    useStudySession();
+  const {
+    activeSession,
+    canUndo,
+    canRedo,
+    startSessionForDeck,
+    submitAnswer,
+    undoLastAnswer,
+    redoLastAnswer,
+    finishEarly,
+  } = useStudySession();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const requestedDeck = deckId
@@ -150,6 +158,26 @@ export function StudyPage() {
         </div>
 
         <div className="row">
+          {!activeSession.isTimed && (
+            <>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={undoLastAnswer}
+                disabled={!canUndo || isSubmitting}
+              >
+                بازگردانی (Undo)
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={redoLastAnswer}
+                disabled={!canRedo || isSubmitting}
+              >
+                اعمال دوباره (Redo)
+              </button>
+            </>
+          )}
           {activeSession.isTimed && (
             <span
               className={

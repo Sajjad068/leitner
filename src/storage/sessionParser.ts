@@ -135,6 +135,7 @@ export function parseStudySession(
     answers,
     startedAt: value.startedAt,
     isTimed: value.isTimed,
-    history,
+    // Undo/Redo history is intentionally cleared on page reload.
+    history: [],
   };
 }

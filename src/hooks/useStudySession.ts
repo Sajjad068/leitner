@@ -1,17 +1,23 @@
-import { useCallback, useRef } from 'react';
-import { getDueCards, reviewFlashcard } from '../domain/leitner';
+import { useCallback, useRef, useState } from 'react';
+import { getDueCards } from '../domain/leitner';
+import {
+  applyRedoToSession,
+  applyUndoToSession,
+  recordSessionAnswer,
+} from '../domain/sessionHistory';
 import { buildStudyResultSummary } from '../domain/sessionStats';
 import type { StudyResultSummary } from '../domain/sessionStats';
 import { generateId } from '../domain/validation';
 import { useSharedAppData } from './AppDataContext';
-import type { BoxNumber, Flashcard, StudySession } from '../types';
+import type { BoxNumber, SessionHistoryEntry, StudySession } from '../types';
 
 /**
- * Provides actions for starting, answering, and finishing a Leitner study session.
+ * Provides actions for starting, answering, undoing/redoing, and finishing a study session.
  */
 export function useStudySession() {
   const { data, updateData } = useSharedAppData();
   const lockedCardKeyRef = useRef<string | null>(null);
+  const [redoStack, setRedoStack] = useState<SessionHistoryEntry[]>([]);
 
   const startSessionForDeck = useCallback(
     (deckId: string): boolean => {
@@ -39,6 +45,7 @@ export function useStudySession() {
       };
 
       lockedCardKeyRef.current = null;
+      setRedoStack([]);
       updateData((prev) => ({
         ...prev,
         activeSession: newSession,
@@ -70,63 +77,33 @@ export function useStudySession() {
       lockedCardKeyRef.current = lockKey;
 
       const now = Date.now();
-      let updatedFlashcards: Flashcard[] = data.flashcards;
-      let nextSession: StudySession = session;
+      const updated = recordSessionAnswer({
+        session,
+        flashcards: data.flashcards,
+        cardId: currentCardId,
+        isCorrect,
+        timedOut,
+        now,
+        testMode: data.settings.testMode,
+      });
 
-      const targetCard = data.flashcards.find((card) => card.id === currentCardId);
-      if (targetCard) {
-        const reviewedCard = reviewFlashcard(
-          targetCard,
-          isCorrect,
-          now,
-          data.settings.testMode,
-        );
-        updatedFlashcards = data.flashcards.map((card) =>
-          card.id === currentCardId ? reviewedCard : card,
-        );
+      setRedoStack([]);
 
-        const answer = {
-          correct: isCorrect,
-          timedOut,
-          answeredAt: now,
-        };
-
-        nextSession = {
-          ...session,
-          currentIndex: session.currentIndex + 1,
-          answers: {
-            ...session.answers,
-            [currentCardId]: answer,
-          },
-          history: [
-            ...session.history,
-            {
-              cardId: currentCardId,
-              previousIndex: session.currentIndex,
-              previousBox: targetCard.box,
-              previousNextReviewAt: targetCard.nextReviewAt,
-              nextBox: reviewedCard.box,
-              nextNextReviewAt: reviewedCard.nextReviewAt,
-              answer,
-            },
-          ],
-        };
-      }
-
-      const isLastCard = nextSession.currentIndex >= nextSession.cardIds.length;
+      const isLastCard =
+        updated.session.currentIndex >= updated.session.cardIds.length;
       if (isLastCard) {
         const deck = data.decks.find((item) => item.id === session.deckId);
         const summary = buildStudyResultSummary({
-          session: nextSession,
+          session: updated.session,
           deckName: deck?.name ?? 'مجموعه',
-          flashcards: updatedFlashcards,
+          flashcards: updated.flashcards,
           endedAt: now,
           endedEarly: false,
         });
 
         updateData((prev) => ({
           ...prev,
-          flashcards: updatedFlashcards,
+          flashcards: updated.flashcards,
           activeSession: null,
         }));
         return { finished: true, summary };
@@ -134,13 +111,52 @@ export function useStudySession() {
 
       updateData((prev) => ({
         ...prev,
-        flashcards: updatedFlashcards,
-        activeSession: nextSession,
+        flashcards: updated.flashcards,
+        activeSession: updated.session,
       }));
       return { finished: false };
     },
     [data.activeSession, data.decks, data.flashcards, data.settings.testMode, updateData],
   );
+
+  const undoLastAnswer = useCallback(() => {
+    const session = data.activeSession;
+    if (!session) {
+      return;
+    }
+    const result = applyUndoToSession(session, data.flashcards);
+    if (!result) {
+      return;
+    }
+
+    lockedCardKeyRef.current = null;
+    setRedoStack((prev) => [...prev, result.entry]);
+    updateData((prev) => ({
+      ...prev,
+      flashcards: result.flashcards,
+      activeSession: result.session,
+    }));
+  }, [data.activeSession, data.flashcards, updateData]);
+
+  const redoLastAnswer = useCallback(() => {
+    const session = data.activeSession;
+    const lastUndone = redoStack[redoStack.length - 1];
+    if (!session || !lastUndone) {
+      return;
+    }
+    const result = applyRedoToSession(session, data.flashcards, lastUndone);
+    if (!result) {
+      return;
+    }
+
+    lockedCardKeyRef.current = null;
+    setRedoStack((prev) => prev.slice(0, -1));
+    updateData((prev) => ({
+      ...prev,
+      flashcards: result.flashcards,
+      activeSession: result.session,
+    }));
+  }, [data.activeSession, data.flashcards, redoStack, updateData]);
 
   const finishEarly = useCallback((): StudyResultSummary | null => {
     const session = data.activeSession;
@@ -158,6 +174,7 @@ export function useStudySession() {
     });
 
     lockedCardKeyRef.current = null;
+    setRedoStack([]);
     updateData((prev) => ({
       ...prev,
       activeSession: null,
@@ -165,10 +182,23 @@ export function useStudySession() {
     return summary;
   }, [data.activeSession, data.decks, data.flashcards, updateData]);
 
+  const canUndo = Boolean(
+    data.activeSession &&
+      !data.activeSession.isTimed &&
+      data.activeSession.history.length > 0,
+  );
+  const canRedo = Boolean(
+    data.activeSession && !data.activeSession.isTimed && redoStack.length > 0,
+  );
+
   return {
     activeSession: data.activeSession,
+    canUndo,
+    canRedo,
     startSessionForDeck,
     submitAnswer,
+    undoLastAnswer,
+    redoLastAnswer,
     finishEarly,
   };
 }

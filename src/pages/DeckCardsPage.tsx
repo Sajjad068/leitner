@@ -61,6 +61,9 @@ export function DeckCardsPage() {
             <Link to={`/study/${deck.id}`} className="btn btn-primary">
               شروع جلسه مطالعه
             </Link>
+            <Link to={`/quiz/${deck.id}`} className="btn">
+              آزمون نوشتاری
+            </Link>
             <Link to="/" className="btn">
               بازگشت
             </Link>

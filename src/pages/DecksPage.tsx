@@ -128,6 +128,9 @@ export function DecksPage() {
                       >
                         شروع مطالعه
                       </Link>
+                      <Link to={`/quiz/${deck.id}`} className="btn btn-sm">
+                        آزمون نوشتاری
+                      </Link>
                       <button
                         type="button"
                         className="btn btn-sm"
